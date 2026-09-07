@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>個別学習手順表・スケジュールメーカー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap');
+
+    body {
+      font-family: 'Zen Maru Gothic', sans-serif;
+      background-color: #f1f5f9;
+      color: #1e293b;
+    }
+
+    /* A4縦サイズを考慮した印刷用プレビュー設定 */
+    .a4-container {
+      width: 100%;
+      max-width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      background: white;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+
+    /* 印刷時のスタイル定義 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      body {
+        background: white !important;
+        padding: 0 !important;
+        color: black !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .a4-container {
+        box-shadow: none !important;
+        margin: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        border: none !important;
+      }
+      .page-break {
+        page-break-inside: avoid;
+      }
+    }
+
+    /* ドラッグ＆ドロップ用スタイル */
+    .draggable-item.dragging {
+      opacity: 0.4;
+      transform: scale(0.98);
+    }
+
+    /* アニメーション */
+    @keyframes badgePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .pulse-animation {
+      animation: badgePulse 1.8s infinite ease-in-out;
+    }
+
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+
+  <!-- ヘッダー（印刷非表示） -->
+  <header class="no-print bg-teal-800 text-white shadow-lg sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-teal-800 p-2 rounded-xl font-black text-2xl shadow">
+          📋
+        </div>
+        <div>
+          <h1 class="font-black text-xl leading-tight tracking-wide">個別学習 手順表・スケジュールメーカー</h1>
+          <p class="text-xs text-teal-200 font-bold">特別支援学校（小学部）自立活動指導用</p>
+        </div>
+      </div>
+
+      <!-- タブ切り替えボタン -->
+      <nav class="flex bg-teal-900/60 p-1.5 rounded-2xl gap-1 border border-teal-700/50">
+        <button id="tab-edit-btn" onclick="switchMode('edit')" class="px-4 py-2 rounded-xl font-black text-sm transition-all flex items-center gap-2 bg-white text-teal-800 shadow">
+          <span>✏️</span> 作成・編集
+        </button>
+        <button id="tab-student-btn" onclick="switchMode('student')" class="px-4 py-2 rounded-xl font-black text-sm transition-all flex items-center gap-2 text-teal-100 hover:text-white">
+          <span>👧</span> 児童用画面
+        </button>
+        <button id="tab-print-btn" onclick="switchMode('print')" class="px-4 py-2 rounded-xl font-black text-sm transition-all flex items-center gap-2 text-teal-100 hover:text-white">
+          <span>🖨️</span> 印刷・保存
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 児童選択バー（印刷非表示） -->
+  <div class="no-print max-w-6xl mx-auto px-4 mt-4">
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <span class="text-sm font-black text-slate-700">👤 児童シート切り替え:</span>
+        <select id="profile-select" onchange="changeProfile(this.value)" class="bg-slate-50 border-2 border-teal-600 text-slate-800 font-black py-2 px-4 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-teal-400">
+          <!-- JSで自動生成 -->
+        </select>
+        <button onclick="addNewProfile()" class="text-xs bg-teal-50 hover:bg-teal-100 text-teal-800 font-black py-2 px-3.5 rounded-xl border border-teal-200 transition">
+          ＋ 新規児童を追加
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="editProfileName()" class="text-xs text-slate-600 hover:text-teal-700 underline font-black px-2 py-1">
+          児童名を変更
+        </button>
+        <button onclick="deleteProfile()" class="text-xs text-rose-500 hover:text-rose-700 underline font-black px-2 py-1">
+          この児童シートを削除
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-6xl mx-auto px-4 mt-6">
+
+    <!-- ================= 1. 作成・編集モード ================= -->
+    <section id="mode-edit" class="no-print">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- 左カラム：新規活動追加フォーム -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 sticky top-20">
+            <h2 class="text-lg font-black text-slate-800 border-b pb-3 mb-4 flex items-center gap-2">
+              <span class="bg-teal-100 text-teal-800 p-1.5 rounded-lg text-sm">➕</span> 活動カードの追加
+            </h2>
+
+            <form id="add-card-form" onsubmit="handleAddCard(event)" class="space-y-4">
+              <!-- 活動名入力 -->
+              <div>
+                <label class="block text-xs font-black text-slate-600 mb-1">活動名（短く分かりやすい言葉） <span class="text-rose-500">*</span></label>
+                <input type="text" id="input-title" placeholder="例：プリント、パズル" required class="w-full bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-2.5 text-base font-black focus:outline-none focus:border-teal-500 focus:bg-white">
+              </div>
+
+              <!-- 時間入力 -->
+              <div>
+                <label class="block text-xs font-black text-slate-600 mb-1">時間の目安（任意）</label>
+                <input type="text" id="input-time" placeholder="例：10ふん、15分" class="w-full bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-black focus:outline-none focus:border-teal-500 focus:bg-white">
+              </div>
+
+              <!-- 画像ソース選択タブ -->
+              <div>
+                <label class="block text-xs font-black text-slate-600 mb-1.5">イラストまたは写真 <span class="text-rose-500">*</span></label>
+                
+                <div class="flex bg-slate-100 p-1 rounded-xl mb-3 gap-1 border border-slate-200">
+                  <button type="button" id="type-icon-btn" onclick="setImageType('icon')" class="flex-1 py-1.5 rounded-lg text-xs font-black transition bg-white text-teal-800 shadow-sm">
+                    🎨 イラストから選ぶ
+                  </button>
+                  <button type="button" id="type-photo-btn" onclick="setImageType('photo')" class="flex-1 py-1.5 rounded-lg text-xs font-black transition text-slate-600 hover:text-slate-900">
+                    📷 写真を撮影・選択
+                  </button>
+                </div>
+
+                <!-- 1. イラスト選択エリア -->
+                <div id="icon-picker-area">
+                  <div id="icon-grid" class="grid grid-cols-4 gap-2 max-h-52 overflow-y-auto p-2 bg-slate-50 border-2 border-slate-200 rounded-xl">
+                    <!-- JSでピクトグラム一覧を表示 -->
+                  </div>
+                </div>
+
+                <!-- 2. 写真アップロードエリア -->
+                <div id="photo-picker-area" class="hidden">
+                  <div class="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-4 text-center">
+                    <input type="file" id="input-photo" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden">
+                    
+                    <div id="photo-preview-container" class="hidden mb-3">
+                      <img id="photo-preview" class="max-h-36 mx-auto rounded-lg border-2 border-teal-500 shadow-md object-contain bg-white">
+                      <p class="text-[11px] text-teal-700 font-bold mt-1">✓ 自動で軽量圧縮されました</p>
+                    </div>
+
+                    <button type="button" onclick="document.getElementById('input-photo').click()" class="bg-white hover:bg-slate-100 border-2 border-slate-300 text-slate-700 font-black py-2.5 px-4 rounded-xl text-xs transition shadow-sm inline-flex items-center gap-1.5">
+                      <span>📁</span> 写真ファイルを選択 / パシャリ撮影
+                    </button>
+                    <p class="text-[10px] text-slate-400 font-bold mt-2">※ファイル容量が大きい写真も自動で軽量化されます</p>
+                  </div>
+                </div>
+
+              </div>
+
+              <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-black py-3.5 px-4 rounded-xl shadow-md transition transform active:scale-95 flex justify-center items-center gap-2 text-base">
+                <span>➕</span> 活動リストに追加
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- 右カラム：作成中スケジュール一覧（並び替え・編集） -->
+        <div class="lg:col-span-7">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+              <h2 class="text-lg font-black text-slate-800 flex items-center gap-2">
+                <span class="bg-teal-100 text-teal-800 p-1.5 rounded-lg text-sm">📝</span>
+                <span id="edit-profile-title">児童A</span> さんの手順リスト
+              </h2>
+              <span class="text-xs bg-slate-100 text-slate-600 font-black px-3 py-1 rounded-full">ドラッグまたはボタンで並び替え</span>
+            </div>
+
+            <div id="edit-card-list" class="space-y-3 min-h-[300px]">
+              <!-- JSで動的生成 -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= 2. 児童用表示モード ================= -->
+    <section id="mode-student" class="hidden no-print">
+      <div class="max-w-3xl mx-auto">
+        <!-- 上部案内リセットバー -->
+        <div class="bg-amber-50 border-2 border-amber-300 text-amber-900 px-5 py-3 rounded-2xl mb-6 flex justify-between items-center shadow-sm">
+          <div class="text-base font-black flex items-center gap-2">
+            <span class="text-xl">💡</span> カードをタップすると「できた！」に変わります
+          </div>
+          <button onclick="resetStudentProgress()" class="bg-amber-200 hover:bg-amber-300 text-amber-950 font-black text-xs px-3.5 py-2 rounded-xl transition shadow-sm">
+            最初からやり直す 🔄
+          </button>
+        </div>
+
+        <!-- 机上で使う実効A4スタイルボード -->
+        <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-4 border-slate-300">
+          <div class="text-center border-b-4 border-teal-600 pb-4 mb-6">
+            <h2 id="student-view-name" class="text-3xl sm:text-4xl font-black text-slate-900 tracking-wider">じりつかつどう の てじゅん</h2>
+          </div>
+
+          <div id="student-card-list" class="space-y-6">
+            <!-- JSで動的生成 -->
+          </div>
+
+          <!-- おわりカード -->
+          <div class="mt-8 border-4 border-dashed border-emerald-500 bg-emerald-50 rounded-3xl p-6 text-center flex items-center justify-center gap-4 shadow-sm">
+            <div class="w-16 h-16 bg-emerald-500 text-white rounded-2xl flex items-center justify-center text-3xl font-black shadow-md">
+              🏁
+            </div>
+            <span class="text-3xl sm:text-4xl font-black text-emerald-900 tracking-widest">おわり</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 3. 印刷・保存モード ================= -->
+    <section id="mode-print" class="hidden">
+      <!-- 印刷オプション操作バー（印刷非表示） -->
+      <div class="no-print bg-white rounded-2xl p-5 shadow-sm border border-slate-200 mb-6">
+        <h2 class="text-lg font-black text-slate-800 mb-3 flex items-center gap-2">
+          <span>🖨️</span> 印刷設定・出力選択（A4サイズ想定）
+        </h2>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap gap-3">
+            <label class="flex items-center gap-2.5 bg-slate-50 hover:bg-slate-100 p-3 rounded-xl border-2 border-slate-200 cursor-pointer text-sm font-black">
+              <input type="radio" name="print-type" value="board" checked onchange="updatePrintLayout()" class="w-5 h-5 text-teal-600">
+              ① 手順表として1枚印刷（特大カード型・はなまる欄付）
+            </label>
+            <label class="flex items-center gap-2.5 bg-slate-50 hover:bg-slate-100 p-3 rounded-xl border-2 border-slate-200 cursor-pointer text-sm font-black">
+              <input type="radio" name="print-type" value="cards-front" onchange="updatePrintLayout()" class="w-4 h-4 text-teal-600">
+              ② カード単体印刷（切り取り用）
+            </label>
+            <label class="flex items-center gap-2.5 bg-slate-50 hover:bg-slate-100 p-3 rounded-xl border-2 border-slate-200 cursor-pointer text-sm font-black">
+              <input type="radio" name="print-type" value="cards-both" onchange="updatePrintLayout()" class="w-4 h-4 text-teal-600">
+              ③ めくる教材用（表：写真・イラスト / 裏：できた！）
+            </label>
+          </div>
+
+          <button onclick="window.print()" class="bg-teal-700 hover:bg-teal-800 text-white font-black px-7 py-3.5 rounded-xl shadow-md transition flex items-center gap-2 text-lg">
+            <span>🖨️</span> 印刷 / PDFに保存
+          </button>
+        </div>
+      </div>
+
+      <!-- 印刷用 A4 プレビュー枠 -->
+      <div class="a4-container p-6 border-2 border-slate-300 rounded-xl">
+
+        <!-- パターン① 手順表 1枚印刷（写真・イラスト特大仕様） -->
+        <div id="print-layout-board">
+          <div class="text-center border-b-4 border-slate-900 pb-3 mb-6">
+            <h2 id="print-board-title" class="text-3xl font-black text-slate-900 tracking-wider"></h2>
+          </div>
+          <div id="print-board-items" class="space-y-5">
+            <!-- JSで特大画像カードを出力 -->
+          </div>
+          <div class="mt-6 border-4 border-dashed border-slate-800 rounded-3xl p-4 text-center flex items-center justify-center gap-4 bg-slate-50">
+            <span class="text-3xl">🏁</span>
+            <span class="text-2xl font-black text-slate-900 tracking-widest">おわり</span>
+          </div>
+        </div>
+
+        <!-- パターン②・③ カード印刷用グリッド -->
+        <div id="print-layout-cards" class="hidden">
+          <div class="text-xs font-black text-slate-400 mb-3 no-print">※線に沿ってハサミで切り取り、「めくる・裏返す」教材として使用できます。</div>
+          <div id="print-cards-grid" class="grid grid-cols-2 gap-5">
+            <!-- JSで出力 -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= JavaScript ロジック ================= -->
+  <script>
+    // --- 1. 定義：太線で極めて見やすいアイコンピクトグラム ---
+    const ICON_DICTIONARY = {
+      aisatsu: { name: 'あいさつ', category: '基本', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2"/><rect x="9" y="4" width="6" height="8" rx="3"/><path d="M12 12v3"/><path d="M12 21v1"/></svg>` },
+      suwaru: { name: '座る', category: '基本', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11v8a1 1 0 0 0 1 1h2"/><path d="M12 20h4a1 1 0 0 0 1-1v-5h-7"/><circle cx="15" cy="5" r="2.5"/><path d="M7 6v5h10"/></svg>` },
+      print: { name: 'プリント', category: '学習', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>` },
+      kaku: { name: '書く', category: '学習', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>` },
+      yumu: { name: '読む', category: '学習', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>` },
+      hiragana: { name: 'ひらがな', category: '学習', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="currentColor"><text x="50%" y="68%" dominant-baseline="middle" text-anchor="middle" font-size="16" font-weight="900">あ</text></svg>` },
+      suuji: { name: '数字', category: '学習', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="currentColor"><text x="50%" y="68%" dominant-baseline="middle" text-anchor="middle" font-size="15" font-weight="900">123</text></svg>` },
+      keisan: { name: '計算', category: '学習', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="5" y1="18" x2="11" y2="18"/></svg>` },
+      puzzle: { name: 'パズル', category: '課題', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19.439 7.85c-.049-.322.059-.648.289-.878l1.568-1.568a2.41 2.41 0 0 0-3.408-3.408l-1.568 1.568c-.23.23-.556.338-.878.289A5.002 5.002 0 0 0 10 7.857a5.002 5.002 0 0 0-4.439-4.004c-.322-.049-.648.059-.878.289L3.115 5.71a2.41 2.41 0 0 0 0 3.408l1.568 1.568c.23.23.338.556.289.878A5.001 5.001 0 0 0 9 16.143v2.857a2 2 0 0 0 4 0v-2.857a5.001 5.001 0 0 0 4.004-4.439c.049-.322-.059-.648-.289-.878l-1.568-1.568a.64.64 0 0 1 0-.906l1.568-1.568z"/></svg>` },
+      card: { name: 'カード', category: '課題', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2"/><path d="M15 12h2"/></svg>` },
+      matching: { name: 'マッチング', category: '課題', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="17" r="3"/><path d="M10 7h4a3 3 0 0 1 3 3v4"/></svg>` },
+      tablet: { name: 'タブレット', category: 'ICT', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>` },
+      pc: { name: 'パソコン', category: 'ICT', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>` },
+      game: { name: 'ゲーム', category: 'ICT', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15" cy="13" r="1"/><circle cx="17.5" cy="10.5" r="1"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>` },
+      kyoukei: { name: '休憩', category: '生活', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>` },
+      suibun: { name: '水分補給', category: '生活', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>` },
+      sensei: { name: '先生と勉強', category: '対人', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>` },
+      hitori: { name: '一人で勉強', category: '対人', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>` },
+      kataduke: { name: '片付け', category: '生活', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8L12 3 3 8v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8z"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>` },
+      owari: { name: '終わり', category: '基本', svg: `<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>` }
+    };
+
+    // --- 2. 初期データ ---
+    const initialProfiles = [
+      {
+        id: 'prof-1',
+        name: '児童A',
+        cards: [
+          { id: 'c-1', title: 'あいさつ', imageType: 'icon', icon: 'aisatsu', photoData: '', time: '', status: 'current' },
+          { id: 'c-2', title: 'プリント', imageType: 'icon', icon: 'print', photoData: '', time: '10ふん', status: 'todo' },
+          { id: 'c-3', title: 'パズル', imageType: 'icon', icon: 'puzzle', photoData: '', time: '15ふん', status: 'todo' },
+          { id: 'c-4', title: '休けい', imageType: 'icon', icon: 'kyoukei', photoData: '', time: '5ふん', status: 'todo' },
+          { id: 'c-5', title: 'タブレット', imageType: 'icon', icon: 'tablet', photoData: '', time: '10ふん', status: 'todo' }
+        ]
+      },
+      {
+        id: 'prof-2',
+        name: '児童B',
+        cards: [
+          { id: 'c-10', title: '先生と勉強', imageType: 'icon', icon: 'sensei', photoData: '', time: '15ふん', status: 'current' },
+          { id: 'c-11', title: 'カード', imageType: 'icon', icon: 'card', photoData: '', time: '10ふん', status: 'todo' },
+          { id: 'c-12', title: '休けい', icon: 'kyoukei', photoData: '', time: '5ふん', status: 'todo' },
+          { id: 'c-13', title: 'タブレット', imageType: 'icon', icon: 'tablet', photoData: '', time: '10ふん', status: 'todo' }
+        ]
+      }
+    ];
+
+    // アプリ状態
+    let profiles = JSON.parse(localStorage.getItem('special_schedule_profiles')) || initialProfiles;
+    let activeProfileId = profiles[0]?.id || 'prof-1';
+    let selectedImageType = 'icon'; // 'icon' または 'photo'
+    let selectedIconKey = 'print';
+    let currentPhotoBase64 = '';
+    let currentMode = 'edit';
+
+    // 音声効果音（Web Audio API）
+    function playSuccessSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
+        osc.frequency.exponentialRampToValueAtTime(659.25, ctx.currentTime + 0.15); // E5
+        osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.3); // G5
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.4);
+      } catch (e) {
+        // AudioContext制限対策
+      }
+    }
+
+    // --- 3. データの保存＆読み込み ---
+    function saveData() {
+      try {
+        localStorage.setItem('special_schedule_profiles', JSON.stringify(profiles));
+      } catch (err) {
+        alert('保存容量を超過しました。不要な画像や児童シートを削除してください。');
+      }
+    }
+
+    function getActiveProfile() {
+      return profiles.find(p => p.id === activeProfileId) || profiles[0];
+    }
+
+    // --- 4. 画像レンダリングヘルパー（SVGイラスト or 写真画像） ---
+    function renderCardMediaHTML(card, extraImgClasses = '') {
+      if (card.imageType === 'photo' && card.photoData) {
+        return `<img src="${card.photoData}" alt="${card.title}" class="w-full h-full object-cover rounded-2xl ${extraImgClasses}">`;
+      } else {
+        const iconData = ICON_DICTIONARY[card.icon] || ICON_DICTIONARY.print;
+        return iconData.svg;
+      }
+    }
+
+    // --- 5. 写真アップロード・圧縮ロジック（HTML Canvas使用） ---
+    function setImageType(type) {
+      selectedImageType = type;
+      const iconBtn = document.getElementById('type-icon-btn');
+      const photoBtn = document.getElementById('type-photo-btn');
+      const iconArea = document.getElementById('icon-picker-area');
+      const photoArea = document.getElementById('photo-picker-area');
+
+      if (type === 'icon') {
+        iconBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-black transition bg-white text-teal-800 shadow-sm';
+        photoBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-black transition text-slate-600 hover:text-slate-900';
+        iconArea.classList.remove('hidden');
+        photoArea.classList.add('hidden');
+      } else {
+        photoBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-black transition bg-white text-teal-800 shadow-sm';
+        iconBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-black transition text-slate-600 hover:text-slate-900';
+        photoArea.classList.remove('hidden');
+        iconArea.classList.add('hidden');
+      }
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          // 画像圧縮処理（最大幅/高さ 500px）
+          const canvas = document.createElement('canvas');
+          const maxDim = 500;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > maxDim) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            }
+          } else {
+            if (height > maxDim) {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // 軽量JPEG（品質0.85）に変換
+          currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.85);
+
+          // プレビュー表示
+          const previewImg = document.getElementById('photo-preview');
+          const previewContainer = document.getElementById('photo-preview-container');
+          previewImg.src = currentPhotoBase64;
+          previewContainer.classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // --- 6. モード切り替え ---
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('mode-edit').classList.add('hidden');
+      document.getElementById('mode-student').classList.add('hidden');
+      document.getElementById('mode-print').classList.add('hidden');
+
+      const editBtn = document.getElementById('tab-edit-btn');
+      const studentBtn = document.getElementById('tab-student-btn');
+      const printBtn = document.getElementById('tab-print-btn');
+
+      [editBtn, studentBtn, printBtn].forEach(b => {
+        b.className = 'px-4 py-2 rounded-xl font-black text-sm transition-all flex items-center gap-2 text-teal-100 hover:text-white';
+      });
+
+      if (mode === 'edit') {
+        document.getElementById('mode-edit').classList.remove('hidden');
+        editBtn.className = 'px-4 py-2 rounded-xl font-black text-sm transition-all flex items-center gap-2 bg-white text-teal-800 shadow';
+        renderEditMode();
+      } else if (mode === 'student') {
+        document.getElementById('mode-student').classList.remove('hidden');
+        studentBtn.className = 'px-4 py-2 rounded-xl font-black text-sm transition-all flex items-center gap-2 bg-white text-teal-800 shadow';
+        renderStudentMode();
+      } else if (mode === 'print') {
+        document.getElementById('mode-print').classList.remove('hidden');
+        printBtn.className = 'px-4 py-2 rounded-xl font-black text-sm transition-all flex items-center gap-2 bg-white text-teal-800 shadow';
+        updatePrintLayout();
+      }
+    }
+
+    // --- 7. プロファイル（児童）管理 ---
+    function renderProfileSelect() {
+      const select = document.getElementById('profile-select');
+      select.innerHTML = '';
+      profiles.forEach(p => {
+        const option = document.createElement('option');
+        option.value = p.id;
+        option.textContent = p.name;
+        if (p.id === activeProfileId) option.selected = true;
+        select.appendChild(option);
+      });
+    }
+
+    function changeProfile(id) {
+      activeProfileId = id;
+      if (currentMode === 'edit') renderEditMode();
+      if (currentMode === 'student') renderStudentMode();
+      if (currentMode === 'print') updatePrintLayout();
+    }
+
+    function addNewProfile() {
+      const name = prompt('児童のお名前を入力してください:', '児童C');
+      if (!name) return;
+      const newProf = {
+        id: 'prof-' + Date.now(),
+        name: name,
+        cards: [
+          { id: 'c-' + Date.now(), title: 'あいさつ', imageType: 'icon', icon: 'aisatsu', photoData: '', time: '', status: 'current' },
+          { id: 'c-' + (Date.now() + 1), title: 'プリント', imageType: 'icon', icon: 'print', photoData: '', time: '', status: 'todo' }
+        ]
+      };
+      profiles.push(newProf);
+      activeProfileId = newProf.id;
+      saveData();
+      renderProfileSelect();
+      switchMode(currentMode);
+    }
+
+    function editProfileName() {
+      const prof = getActiveProfile();
+      const newName = prompt('児童のお名前を変更します:', prof.name);
+      if (newName) {
+        prof.name = newName;
+        saveData();
+        renderProfileSelect();
+        switchMode(currentMode);
+      }
+    }
+
+    function deleteProfile() {
+      if (profiles.length <= 1) {
+        alert('少なくとも1人分のデータが必要です。');
+        return;
+      }
+      const prof = getActiveProfile();
+      if (confirm(`「${prof.name}」さんの手順表データを削除してもよろしいですか？`)) {
+        profiles = profiles.filter(p => p.id !== activeProfileId);
+        activeProfileId = profiles[0].id;
+        saveData();
+        renderProfileSelect();
+        switchMode(currentMode);
+      }
+    }
+
+    // --- 8. アイコン選択グリッド描画 ---
+    function renderIconGrid() {
+      const grid = document.getElementById('icon-grid');
+      grid.innerHTML = '';
+      Object.keys(ICON_DICTIONARY).forEach(key => {
+        const item = ICON_DICTIONARY[key];
+        const isSelected = key === selectedIconKey;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => {
+          selectedIconKey = key;
+          renderIconGrid();
+        };
+        btn.className = `p-2 rounded-xl border-2 flex flex-col items-center justify-center transition-all ${isSelected ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-400' : 'border-slate-200 bg-white hover:bg-slate-100'}`;
+        btn.innerHTML = `
+          <div class="w-10 h-10 text-slate-800 mb-1">${item.svg}</div>
+          <span class="text-[11px] font-black text-slate-800 leading-tight text-center truncate w-full">${item.name}</span>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    // --- 9. 作成モード ---
+    function handleAddCard(e) {
+      e.preventDefault();
+      const titleInput = document.getElementById('input-title');
+      const timeInput = document.getElementById('input-time');
+      const title = titleInput.value.trim();
+      const time = timeInput.value.trim();
+
+      if (!title) return;
+
+      if (selectedImageType === 'photo' && !currentPhotoBase64) {
+        alert('写真ファイルを選択するか、イラストモードに切り替えてください。');
+        return;
+      }
+
+      const prof = getActiveProfile();
+      const newCard = {
+        id: 'c-' + Date.now(),
+        title: title,
+        imageType: selectedImageType,
+        icon: selectedIconKey,
+        photoData: selectedImageType === 'photo' ? currentPhotoBase64 : '',
+        time: time,
+        status: prof.cards.length === 0 ? 'current' : 'todo'
+      };
+
+      prof.cards.push(newCard);
+      saveData();
+
+      // 入力フォームリセット
+      titleInput.value = '';
+      timeInput.value = '';
+      currentPhotoBase64 = '';
+      document.getElementById('photo-preview-container').classList.add('hidden');
+      document.getElementById('input-photo').value = '';
+
+      renderEditMode();
+    }
+
+    function renderEditMode() {
+      const prof = getActiveProfile();
+      document.getElementById('edit-profile-title').textContent = prof.name;
+
+      const listContainer = document.getElementById('edit-card-list');
+      listContainer.innerHTML = '';
+
+      if (prof.cards.length === 0) {
+        listContainer.innerHTML = `
+          <div class="text-center py-12 text-slate-400 font-black border-2 border-dashed border-slate-200 rounded-2xl">
+            活動カードがありません。<br>左側のフォームから追加してください。
+          </div>
+        `;
+        return;
+      }
+
+      prof.cards.forEach((card, index) => {
+        const cardEl = document.createElement('div');
+        cardEl.className = 'draggable-item bg-slate-50 hover:bg-slate-100 border-2 border-slate-300 rounded-2xl p-3.5 flex items-center justify-between gap-3 transition shadow-sm';
+        cardEl.draggable = true;
+        cardEl.dataset.index = index;
+
+        cardEl.addEventListener('dragstart', handleDragStart);
+        cardEl.addEventListener('dragover', handleDragOver);
+        cardEl.addEventListener('drop', handleDrop);
+        cardEl.addEventListener('dragend', handleDragEnd);
+
+        cardEl.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="cursor-grab text-slate-400 hover:text-slate-600 text-xl px-1">☰</span>
+            <div class="w-8 h-8 rounded-full bg-teal-100 text-teal-900 font-black text-sm flex items-center justify-center shrink-0">
+              ${index + 1}
+            </div>
+            <!-- イラストまたは写真のプレビュー領域 -->
+            <div class="w-16 h-16 bg-white p-1 rounded-xl border-2 border-slate-300 text-slate-800 shrink-0 flex items-center justify-center shadow-inner overflow-hidden">
+              ${renderCardMediaHTML(card)}
+            </div>
+            <div>
+              <h3 class="font-black text-slate-900 text-lg leading-tight flex items-center gap-1.5">
+                ${card.title}
+                ${card.imageType === 'photo' ? '<span class="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded-md font-bold">📷写真</span>' : ''}
+              </h3>
+              ${card.time ? `<p class="text-xs text-slate-500 font-black mt-0.5">⏱️ ${card.time}</p>` : ''}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <button onclick="moveCard(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none text-xs font-black">
+              ▲
+            </button>
+            <button onclick="moveCard(${index}, 1)" ${index === prof.cards.length - 1 ? 'disabled' : ''} class="p-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none text-xs font-black">
+              ▼
+            </button>
+            <button onclick="deleteCard('${card.id}')" class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 text-xs font-black ml-1">
+              🗑️
+            </button>
+          </div>
+        `;
+        listContainer.appendChild(cardEl);
+      });
+    }
+
+    let dragSrcIndex = null;
+
+    function handleDragStart(e) {
+      dragSrcIndex = parseInt(this.dataset.index);
+      this.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleDragOver(e) {
+      if (e.preventDefault) e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      return false;
+    }
+
+    function handleDrop(e) {
+      if (e.stopPropagation) e.stopPropagation();
+      const dropIndex = parseInt(this.dataset.index);
+      if (dragSrcIndex !== null && dragSrcIndex !== dropIndex) {
+        const prof = getActiveProfile();
+        const movedItem = prof.cards.splice(dragSrcIndex, 1)[0];
+        prof.cards.splice(dropIndex, 0, movedItem);
+        saveData();
+        renderEditMode();
+      }
+      return false;
+    }
+
+    function handleDragEnd() {
+      this.classList.remove('dragging');
+    }
+
+    function moveCard(index, direction) {
+      const prof = getActiveProfile();
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= prof.cards.length) return;
+      const temp = prof.cards[index];
+      prof.cards[index] = prof.cards[targetIndex];
+      prof.cards[targetIndex] = temp;
+      saveData();
+      renderEditMode();
+    }
+
+    function deleteCard(id) {
+      const prof = getActiveProfile();
+      prof.cards = prof.cards.filter(c => c.id !== id);
+      saveData();
+      renderEditMode();
+    }
+
+    // --- 10. 児童用表示モード（カードスタイル＆特大写真・イラスト領域） ---
+    function renderStudentMode() {
+      const prof = getActiveProfile();
+      document.getElementById('student-view-name').textContent = `${prof.name} さんの てじゅん`;
+
+      const container = document.getElementById('student-card-list');
+      container.innerHTML = '';
+
+      if (prof.cards.length === 0) {
+        container.innerHTML = '<div class="text-center py-8 text-slate-400 font-black text-xl">活動がありません</div>';
+        return;
+      }
+
+      prof.cards.forEach((card, index) => {
+        const cardEl = document.createElement('div');
+
+        let borderClass = 'border-4 border-slate-300 bg-white hover:border-teal-500 shadow-md';
+        let badgeBg = 'bg-slate-100 text-slate-700 border-slate-300';
+        let badgeText = '次はこれ';
+        let opacityClass = 'opacity-100';
+
+        if (card.status === 'current') {
+          borderClass = 'border-4 border-amber-400 bg-amber-50/90 ring-4 ring-amber-300/60 shadow-xl';
+          badgeBg = 'bg-amber-500 text-white border-amber-600 pulse-animation';
+          badgeText = '★ いまこれ！';
+        } else if (card.status === 'done') {
+          borderClass = 'border-4 border-emerald-400 bg-slate-100/90';
+          badgeBg = 'bg-emerald-500 text-white border-emerald-600';
+          badgeText = '✓ できた！';
+          opacityClass = 'opacity-50';
+        }
+
+        cardEl.className = `transition-all transform active:scale-98 cursor-pointer rounded-3xl ${borderClass} ${opacityClass} p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-5 select-none`;
+        cardEl.onclick = () => toggleCardStatus(card.id);
+
+        cardEl.innerHTML = `
+          <!-- 左側：番号＋特大写真/イラスト領域 -->
+          <div class="flex items-center gap-4 sm:gap-6 flex-1 w-full">
+            <!-- 順番バッジ -->
+            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-slate-800 text-white font-black text-xl sm:text-2xl flex items-center justify-center shrink-0 shadow">
+              ${index + 1}
+            </div>
+            <!-- 超特大画像カード領域（視界の主役） -->
+            <div class="w-36 h-36 sm:w-44 sm:h-44 bg-white rounded-2xl p-2 border-3 border-slate-300 shadow-inner text-slate-900 flex items-center justify-center shrink-0 overflow-hidden">
+              ${renderCardMediaHTML(card)}
+            </div>
+            <!-- 活動名 -->
+            <div class="flex-1">
+              <h3 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-wide leading-tight">${card.title}</h3>
+              ${card.time ? `<p class="text-xl sm:text-2xl font-black text-slate-500 mt-2">⏱️ ${card.time}</p>` : ''}
+            </div>
+          </div>
+
+          <!-- 右側（スマホは下部）：ステータスバッジ -->
+          <div class="shrink-0 w-full sm:w-auto text-right">
+            <span class="inline-block w-full sm:w-auto text-center px-6 py-3.5 rounded-2xl font-black text-xl sm:text-2xl border-2 shadow-sm ${badgeBg}">
+              ${badgeText}
+            </span>
+          </div>
+        `;
+
+        container.appendChild(cardEl);
+
+        if (index < prof.cards.length - 1) {
+          const arrowEl = document.createElement('div');
+          arrowEl.className = 'text-center text-slate-300 text-3xl font-black -my-2';
+          arrowEl.textContent = '↓';
+          container.appendChild(arrowEl);
+        }
+      });
+    }
+
+    function toggleCardStatus(cardId) {
+      const prof = getActiveProfile();
+      const card = prof.cards.find(c => c.id === cardId);
+      if (!card) return;
+
+      if (card.status === 'todo') {
+        card.status = 'current';
+      } else if (card.status === 'current') {
+        card.status = 'done';
+        playSuccessSound();
+
+        const nextTodoCard = prof.cards.find(c => c.status === 'todo');
+        if (nextTodoCard) {
+          nextTodoCard.status = 'current';
+        }
+      } else {
+        card.status = 'todo';
+      }
+
+      saveData();
+      renderStudentMode();
+    }
+
+    function resetStudentProgress() {
+      const prof = getActiveProfile();
+      prof.cards.forEach((c, index) => {
+        c.status = index === 0 ? 'current' : 'todo';
+      });
+      saveData();
+      renderStudentMode();
+    }
+
+    // --- 11. 印刷表示管理（紙出し特化：特大写真/イラスト重視カードレイアウト＋はなまる欄） ---
+    function updatePrintLayout() {
+      const type = document.querySelector('input[name="print-type"]:checked')?.value || 'board';
+      const boardLayout = document.getElementById('print-layout-board');
+      const cardsLayout = document.getElementById('print-layout-cards');
+      const prof = getActiveProfile();
+
+      if (type === 'board') {
+        boardLayout.classList.remove('hidden');
+        cardsLayout.classList.add('hidden');
+
+        document.getElementById('print-board-title').textContent = `${prof.name} さんの てじゅん`;
+        const itemsContainer = document.getElementById('print-board-items');
+        itemsContainer.innerHTML = '';
+
+        prof.cards.forEach((card, index) => {
+          const cardEl = document.createElement('div');
+          
+          // 紙に印刷して一目で分かる特大カード構造＋手書き用の超大型はなまる・チェック欄
+          cardEl.className = 'border-4 border-slate-900 rounded-3xl p-5 flex items-center justify-between gap-6 bg-white shadow-sm page-break';
+          cardEl.innerHTML = `
+            <div class="flex items-center gap-6 flex-1">
+              <!-- 番号バッジ -->
+              <div class="w-12 h-12 rounded-2xl bg-slate-900 text-white font-black text-2xl flex items-center justify-center shrink-0">
+                ${index + 1}
+              </div>
+              <!-- 超特大画像領域 (高さ・幅を大幅拡大) -->
+              <div class="w-36 h-36 border-3 border-slate-800 rounded-2xl p-2 text-slate-900 shrink-0 flex items-center justify-center bg-slate-50 overflow-hidden shadow-inner">
+                ${renderCardMediaHTML(card)}
+              </div>
+              <!-- 活動名と時間 -->
+              <div class="flex-1">
+                <h3 class="text-4xl font-black text-slate-900 leading-tight">${card.title}</h3>
+                ${card.time ? `<p class="text-xl font-black text-slate-700 mt-2">⏱️ ${card.time}</p>` : ''}
+              </div>
+            </div>
+
+            <!-- 超大型手書き用はなまる・チェック欄 (赤ペンで花丸が描きやすい仕様) -->
+            <div class="w-32 h-32 border-4 border-slate-800 rounded-3xl flex flex-col items-center justify-center text-slate-300 shrink-0 relative bg-slate-50/50">
+              <span class="text-xs font-black text-slate-400 absolute top-2">はなまる・チェック</span>
+              <span class="text-4xl opacity-25 font-black mt-2">💮</span>
+            </div>
+          `;
+          itemsContainer.appendChild(cardEl);
+
+          if (index < prof.cards.length - 1) {
+            const arrow = document.createElement('div');
+            arrow.className = 'text-center text-slate-900 font-black -my-2 text-2xl';
+            arrow.textContent = '↓';
+            itemsContainer.appendChild(arrow);
+          }
+        });
+
+      } else {
+        boardLayout.classList.add('hidden');
+        cardsLayout.classList.remove('hidden');
+
+        const gridContainer = document.getElementById('print-cards-grid');
+        gridContainer.innerHTML = '';
+
+        prof.cards.forEach((card, index) => {
+          // 切り取りカード表面 (写真・イラスト主役の大型カード)
+          const frontCard = document.createElement('div');
+          frontCard.className = 'border-4 border-slate-900 rounded-3xl p-4 h-72 flex flex-col items-center justify-between text-center bg-white page-break shadow-sm';
+          frontCard.innerHTML = `
+            <div class="w-full flex justify-between items-center text-xs font-black text-slate-500 border-b-2 border-slate-200 pb-1">
+              <span>【表面】No.${index + 1}</span>
+              ${card.time ? `<span>⏱️ ${card.time}</span>` : ''}
+            </div>
+            <!-- カード領域の大部分を占める特大写真・イラスト -->
+            <div class="w-40 h-40 text-slate-900 my-1 p-1 flex items-center justify-center overflow-hidden rounded-2xl">
+              ${renderCardMediaHTML(card)}
+            </div>
+            <h3 class="text-2xl font-black text-slate-900 w-full truncate">${card.title}</h3>
+          `;
+          gridContainer.appendChild(frontCard);
+
+          // 切り取りカード裏面（両面印刷モード時）
+          if (type === 'cards-both') {
+            const backCard = document.createElement('div');
+            backCard.className = 'border-4 border-dashed border-slate-800 rounded-3xl p-4 h-72 flex flex-col items-center justify-center text-center bg-emerald-50/60 page-break';
+            backCard.innerHTML = `
+              <span class="text-xs font-black text-slate-400 self-start mb-2">【裏面】</span>
+              <div class="text-8xl mb-2 text-emerald-600 font-black">✓</div>
+              <h3 class="text-4xl font-black text-emerald-800 tracking-widest">できた！</h3>
+            `;
+            gridContainer.appendChild(backCard);
+          }
+        });
+      }
+    }
+
+    // --- 12. 初期化実行 ---
+    window.onload = () => {
+      renderProfileSelect();
+      renderIconGrid();
+      renderEditMode();
+    };
+  </script>
+</body>
+</html>
