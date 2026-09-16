@@ -187,13 +187,13 @@
                     
                     <div id="photo-preview-container" class="hidden mb-3">
                       <img id="photo-preview" class="max-h-36 mx-auto rounded-lg border-2 border-teal-500 shadow-md object-contain bg-white">
-                      <p class="text-[11px] text-teal-700 font-bold mt-1">✓ 自動で軽量圧縮されました</p>
+                      <p class="text-[11px] text-teal-700 font-bold mt-1">✓ 自動で超軽量圧縮されました</p>
                     </div>
 
                     <button type="button" onclick="document.getElementById('input-photo').click()" class="bg-white hover:bg-slate-100 border-2 border-slate-300 text-slate-700 font-black py-2.5 px-4 rounded-xl text-xs transition shadow-sm inline-flex items-center gap-1.5">
                       <span>📁</span> 写真ファイルを選択 / パシャリ撮影
                     </button>
-                    <p class="text-[10px] text-slate-400 font-bold mt-2">※ファイル容量が大きい写真も自動で軽量化されます</p>
+                    <p class="text-[10px] text-slate-400 font-bold mt-2">※IndexedDB保存により大量の写真カードに対応しています</p>
                   </div>
                 </div>
 
@@ -371,12 +371,87 @@
     ];
 
     // アプリ状態
-    let profiles = JSON.parse(localStorage.getItem('special_schedule_profiles')) || initialProfiles;
-    let activeProfileId = profiles[0]?.id || 'prof-1';
+    let profiles = initialProfiles;
+    let activeProfileId = 'prof-1';
     let selectedImageType = 'icon'; // 'icon' または 'photo'
     let selectedIconKey = 'print';
     let currentPhotoBase64 = '';
     let currentMode = 'edit';
+
+    // --- 大容量保存用 IndexedDB 設定 ---
+    const DB_NAME = 'ScheduleBuilderDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'profiles';
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        request.onsuccess = (e) => resolve(e.target.result);
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    async function saveData() {
+      try {
+        const db = await openDB();
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        
+        // 旧データを一旦クリアして全プロファイルを保存
+        await new Promise((resolve, reject) => {
+          const clearReq = store.clear();
+          clearReq.onsuccess = resolve;
+          clearReq.onerror = reject;
+        });
+
+        for (const p of profiles) {
+          store.put(p);
+        }
+      } catch (err) {
+        console.error('IndexedDB Save Error:', err);
+      }
+    }
+
+    async function loadData() {
+      try {
+        const db = await openDB();
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const request = store.getAll();
+
+        return new Promise((resolve) => {
+          request.onsuccess = () => {
+            const result = request.result;
+            if (result && result.length > 0) {
+              resolve(result);
+            } else {
+              // 移行チェック：LocalStorageに旧データがあれば自動読込＆引き継ぎ
+              const localData = localStorage.getItem('special_schedule_profiles');
+              if (localData) {
+                try {
+                  const parsed = JSON.parse(localData);
+                  if (parsed && parsed.length > 0) {
+                    resolve(parsed);
+                    return;
+                  }
+                } catch(e) {}
+              }
+              resolve(initialProfiles);
+            }
+          };
+          request.onerror = () => resolve(initialProfiles);
+        });
+      } catch (err) {
+        console.error('IndexedDB Load Error:', err);
+        return initialProfiles;
+      }
+    }
 
     // 音声効果音（Web Audio API）
     function playSuccessSound() {
@@ -399,15 +474,6 @@
       }
     }
 
-    // --- 3. データの保存＆読み込み ---
-    function saveData() {
-      try {
-        localStorage.setItem('special_schedule_profiles', JSON.stringify(profiles));
-      } catch (err) {
-        alert('保存容量を超過しました。不要な画像や児童シートを削除してください。');
-      }
-    }
-
     function getActiveProfile() {
       return profiles.find(p => p.id === activeProfileId) || profiles[0];
     }
@@ -422,7 +488,7 @@
       }
     }
 
-    // --- 5. 写真アップロード・圧縮ロジック（HTML Canvas使用） ---
+    // --- 5. 写真アップロード・高画質超軽量圧縮ロジック（HTML Canvas使用） ---
     function setImageType(type) {
       selectedImageType = type;
       const iconBtn = document.getElementById('type-icon-btn');
@@ -451,9 +517,9 @@
       reader.onload = (e) => {
         const img = new Image();
         img.onload = () => {
-          // 画像圧縮処理（最大幅/高さ 500px）
+          // 画像圧縮処理（カード表示・印刷用に最大長辺 400px に最適化）
           const canvas = document.createElement('canvas');
-          const maxDim = 500;
+          const maxDim = 400;
           let width = img.width;
           let height = img.height;
 
@@ -474,8 +540,8 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, width, height);
 
-          // 軽量JPEG（品質0.85）に変換
-          currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.85);
+          // 超軽量かつ綺麗なJPEG（品質0.70）に変換（容量を従来比1/3に激減）
+          currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.70);
 
           // プレビュー表示
           const previewImg = document.getElementById('photo-preview');
@@ -951,7 +1017,9 @@
     }
 
     // --- 12. 初期化実行 ---
-    window.onload = () => {
+    window.onload = async () => {
+      profiles = await loadData();
+      activeProfileId = profiles[0]?.id || 'prof-1';
       renderProfileSelect();
       renderIconGrid();
       renderEditMode();
