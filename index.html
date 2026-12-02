@@ -140,69 +140,106 @@
     <section id="mode-edit" class="no-print">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-        <!-- 左カラム：新規活動追加フォーム -->
-        <div class="lg:col-span-5 space-y-6">
-          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 sticky top-20">
-            <h2 class="text-lg font-black text-slate-800 border-b pb-3 mb-4 flex items-center gap-2">
-              <span class="bg-teal-100 text-teal-800 p-1.5 rounded-lg text-sm">➕</span> 活動カードの追加
-            </h2>
-
-            <form id="add-card-form" onsubmit="handleAddCard(event)" class="space-y-4">
-              <!-- 活動名入力 -->
-              <div>
-                <label class="block text-xs font-black text-slate-600 mb-1">活動名（短く分かりやすい言葉） <span class="text-rose-500">*</span></label>
-                <input type="text" id="input-title" placeholder="例：プリント、パズル" required class="w-full bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-2.5 text-base font-black focus:outline-none focus:border-teal-500 focus:bg-white">
-              </div>
-
-              <!-- 時間入力 -->
-              <div>
-                <label class="block text-xs font-black text-slate-600 mb-1">時間の目安（任意）</label>
-                <input type="text" id="input-time" placeholder="例：10ふん、15分" class="w-full bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-black focus:outline-none focus:border-teal-500 focus:bg-white">
-              </div>
-
-              <!-- 画像ソース選択タブ -->
-              <div>
-                <label class="block text-xs font-black text-slate-600 mb-1.5">イラストまたは写真 <span class="text-rose-500">*</span></label>
-                
-                <div class="flex bg-slate-100 p-1 rounded-xl mb-3 gap-1 border border-slate-200">
-                  <button type="button" id="type-icon-btn" onclick="setImageType('icon')" class="flex-1 py-1.5 rounded-lg text-xs font-black transition bg-white text-teal-800 shadow-sm">
-                    🎨 イラストから選ぶ
-                  </button>
-                  <button type="button" id="type-photo-btn" onclick="setImageType('photo')" class="flex-1 py-1.5 rounded-lg text-xs font-black transition text-slate-600 hover:text-slate-900">
-                    📷 写真を撮影・選択
-                  </button>
-                </div>
-
-                <!-- 1. イラスト選択エリア -->
-                <div id="icon-picker-area">
-                  <div id="icon-grid" class="grid grid-cols-4 gap-2 max-h-52 overflow-y-auto p-2 bg-slate-50 border-2 border-slate-200 rounded-xl">
-                    <!-- JSでピクトグラム一覧を表示 -->
-                  </div>
-                </div>
-
-                <!-- 2. 写真アップロードエリア -->
-                <div id="photo-picker-area" class="hidden">
-                  <div class="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-4 text-center">
-                    <input type="file" id="input-photo" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden">
-                    
-                    <div id="photo-preview-container" class="hidden mb-3">
-                      <img id="photo-preview" class="max-h-36 mx-auto rounded-lg border-2 border-teal-500 shadow-md object-contain bg-white">
-                      <p class="text-[11px] text-teal-700 font-bold mt-1">✓ 自動で超軽量圧縮されました</p>
-                    </div>
-
-                    <button type="button" onclick="document.getElementById('input-photo').click()" class="bg-white hover:bg-slate-100 border-2 border-slate-300 text-slate-700 font-black py-2.5 px-4 rounded-xl text-xs transition shadow-sm inline-flex items-center gap-1.5">
-                      <span>📁</span> 写真ファイルを選択 / パシャリ撮影
-                    </button>
-                    <p class="text-[10px] text-slate-400 font-bold mt-2">※IndexedDB保存により大量の写真カードに対応しています</p>
-                  </div>
-                </div>
-
-              </div>
-
-              <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-black py-3.5 px-4 rounded-xl shadow-md transition transform active:scale-95 flex justify-center items-center gap-2 text-base">
-                <span>➕</span> 活動リストに追加
+        <!-- 左カラム：新規カード作成 / ストック選択（タブで明確に分離） -->
+        <div class="lg:col-span-5">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 sticky top-20 overflow-hidden">
+            
+            <!-- 切り替えタブヘッダー -->
+            <div class="flex border-b border-slate-200 bg-slate-100 p-1.5 gap-1.5">
+              <button type="button" id="left-tab-create" onclick="switchLeftPanel('create')" class="flex-1 py-2.5 px-3 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-1.5 bg-white text-teal-800 shadow-sm">
+                <span>➕</span> 新しく作る
               </button>
-            </form>
+              <button type="button" id="left-tab-stock" onclick="switchLeftPanel('stock')" class="flex-1 py-2.5 px-3 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
+                <span>📦</span> ストックから選ぶ
+                <span id="stock-count-badge" class="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black">0</span>
+              </button>
+            </div>
+
+            <!-- ① 新規カード作成パネル -->
+            <div id="left-panel-create" class="p-5">
+              <h2 class="text-base font-black text-slate-800 border-b pb-2.5 mb-4 flex items-center gap-2">
+                <span class="bg-teal-100 text-teal-800 p-1 rounded-lg text-xs">✏️</span> 新しい活動カードの作成
+              </h2>
+
+              <form id="add-card-form" onsubmit="handleAddCard(event)" class="space-y-4">
+                <!-- 活動名入力 -->
+                <div>
+                  <label class="block text-xs font-black text-slate-600 mb-1">活動名（短く分かりやすい言葉） <span class="text-rose-500">*</span></label>
+                  <input type="text" id="input-title" placeholder="例：プリント、パズル" required class="w-full bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-2.5 text-base font-black focus:outline-none focus:border-teal-500 focus:bg-white">
+                </div>
+
+                <!-- 時間入力 -->
+                <div>
+                  <label class="block text-xs font-black text-slate-600 mb-1">時間の目安（任意）</label>
+                  <input type="text" id="input-time" placeholder="例：10ふん、15分" class="w-full bg-slate-50 border-2 border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-black focus:outline-none focus:border-teal-500 focus:bg-white">
+                </div>
+
+                <!-- 画像ソース選択タブ -->
+                <div>
+                  <label class="block text-xs font-black text-slate-600 mb-1.5">イラストまたは写真 <span class="text-rose-500">*</span></label>
+                  
+                  <div class="flex bg-slate-100 p-1 rounded-xl mb-3 gap-1 border border-slate-200">
+                    <button type="button" id="type-icon-btn" onclick="setImageType('icon')" class="flex-1 py-1.5 rounded-lg text-xs font-black transition bg-white text-teal-800 shadow-sm">
+                      🎨 イラストから選ぶ
+                    </button>
+                    <button type="button" id="type-photo-btn" onclick="setImageType('photo')" class="flex-1 py-1.5 rounded-lg text-xs font-black transition text-slate-600 hover:text-slate-900">
+                      📷 写真を撮影・選択
+                    </button>
+                  </div>
+
+                  <!-- 1. イラスト選択エリア -->
+                  <div id="icon-picker-area">
+                    <div id="icon-grid" class="grid grid-cols-4 gap-2 max-h-52 overflow-y-auto p-2 bg-slate-50 border-2 border-slate-200 rounded-xl">
+                      <!-- JSでピクトグラム一覧を表示 -->
+                    </div>
+                  </div>
+
+                  <!-- 2. 写真アップロードエリア -->
+                  <div id="photo-picker-area" class="hidden">
+                    <div class="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-4 text-center">
+                      <input type="file" id="input-photo" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden">
+                      
+                      <div id="photo-preview-container" class="hidden mb-3">
+                        <img id="photo-preview" class="max-h-36 mx-auto rounded-lg border-2 border-teal-500 shadow-md object-contain bg-white">
+                        <p class="text-[11px] text-teal-700 font-bold mt-1">✓ 自動で超軽量圧縮されました</p>
+                      </div>
+
+                      <button type="button" onclick="document.getElementById('input-photo').click()" class="bg-white hover:bg-slate-100 border-2 border-slate-300 text-slate-700 font-black py-2.5 px-4 rounded-xl text-xs transition shadow-sm inline-flex items-center gap-1.5">
+                        <span>📁</span> 写真ファイルを選択 / パシャリ撮影
+                      </button>
+                      <p class="text-[10px] text-slate-400 font-bold mt-2">※IndexedDB保存により大量の写真カードに対応しています</p>
+                    </div>
+                  </div>
+
+                </div>
+
+                <!-- ストック保存チェックボックス -->
+                <div class="pt-1">
+                  <label class="flex items-center gap-2 cursor-pointer text-xs font-black text-slate-700 bg-amber-50/80 p-2.5 rounded-xl border border-amber-200 hover:bg-amber-50 transition">
+                    <input type="checkbox" id="input-save-stock" checked class="w-4 h-4 text-teal-600 rounded focus:ring-teal-500">
+                    <span>📦 作成と同時に「ストック」にも保存する</span>
+                  </label>
+                </div>
+
+                <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-black py-3.5 px-4 rounded-xl shadow-md transition transform active:scale-95 flex justify-center items-center gap-2 text-base">
+                  <span>➕</span> 活動リストに追加
+                </button>
+              </form>
+            </div>
+
+            <!-- ② ストックカード選択パネル -->
+            <div id="left-panel-stock" class="p-5 hidden">
+              <div class="flex justify-between items-center border-b pb-2.5 mb-3">
+                <h2 class="text-base font-black text-slate-800 flex items-center gap-2">
+                  <span class="bg-amber-100 text-amber-800 p-1 rounded-lg text-xs">📦</span> 保存済みカードストック
+                </h2>
+                <span class="text-[11px] font-bold text-slate-500">今日の活動を選んで追加</span>
+              </div>
+              <div id="stock-card-list" class="grid grid-cols-2 gap-3 max-h-[520px] overflow-y-auto pr-1">
+                <!-- JSでストックカード一覧を表示 -->
+              </div>
+            </div>
+
           </div>
         </div>
 
@@ -372,6 +409,7 @@
 
     // アプリ状態
     let profiles = initialProfiles;
+    let cardStock = []; // ストック保存用配列
     let activeProfileId = 'prof-1';
     let selectedImageType = 'icon'; // 'icon' または 'photo'
     let selectedIconKey = 'print';
@@ -380,8 +418,9 @@
 
     // --- 大容量保存用 IndexedDB 設定 ---
     const DB_NAME = 'ScheduleBuilderDB';
-    const DB_VERSION = 1;
+    const DB_VERSION = 2; // ストック機能追加に伴いバージョンアップ
     const STORE_NAME = 'profiles';
+    const STOCK_STORE_NAME = 'cardStock';
 
     function openDB() {
       return new Promise((resolve, reject) => {
@@ -390,6 +429,9 @@
           const db = e.target.result;
           if (!db.objectStoreNames.contains(STORE_NAME)) {
             db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains(STOCK_STORE_NAME)) {
+            db.createObjectStore(STOCK_STORE_NAME, { keyPath: 'id' });
           }
         };
         request.onsuccess = (e) => resolve(e.target.result);
@@ -400,18 +442,28 @@
     async function saveData() {
       try {
         const db = await openDB();
-        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const tx = db.transaction([STORE_NAME, STOCK_STORE_NAME], 'readwrite');
         const store = tx.objectStore(STORE_NAME);
+        const stockStore = tx.objectStore(STOCK_STORE_NAME);
         
-        // 旧データを一旦クリアして全プロファイルを保存
+        // プロファイル保存
         await new Promise((resolve, reject) => {
           const clearReq = store.clear();
           clearReq.onsuccess = resolve;
           clearReq.onerror = reject;
         });
-
         for (const p of profiles) {
           store.put(p);
+        }
+
+        // ストックデータ保存
+        await new Promise((resolve, reject) => {
+          const clearStockReq = stockStore.clear();
+          clearStockReq.onsuccess = resolve;
+          clearStockReq.onerror = reject;
+        });
+        for (const s of cardStock) {
+          stockStore.put(s);
         }
       } catch (err) {
         console.error('IndexedDB Save Error:', err);
@@ -421,17 +473,17 @@
     async function loadData() {
       try {
         const db = await openDB();
-        const tx = db.transaction(STORE_NAME, 'readonly');
+        const tx = db.transaction([STORE_NAME, STOCK_STORE_NAME], 'readonly');
         const store = tx.objectStore(STORE_NAME);
-        const request = store.getAll();
+        const stockStore = tx.objectStore(STOCK_STORE_NAME);
 
-        return new Promise((resolve) => {
-          request.onsuccess = () => {
-            const result = request.result;
+        const loadedProfiles = await new Promise((resolve) => {
+          const req = store.getAll();
+          req.onsuccess = () => {
+            const result = req.result;
             if (result && result.length > 0) {
               resolve(result);
             } else {
-              // 移行チェック：LocalStorageに旧データがあれば自動読込＆引き継ぎ
               const localData = localStorage.getItem('special_schedule_profiles');
               if (localData) {
                 try {
@@ -445,11 +497,19 @@
               resolve(initialProfiles);
             }
           };
-          request.onerror = () => resolve(initialProfiles);
+          req.onerror = () => resolve(initialProfiles);
         });
+
+        const loadedStock = await new Promise((resolve) => {
+          const req = stockStore.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+
+        return { profiles: loadedProfiles, stock: loadedStock };
       } catch (err) {
         console.error('IndexedDB Load Error:', err);
-        return initialProfiles;
+        return { profiles: initialProfiles, stock: [] };
       }
     }
 
@@ -671,10 +731,31 @@
     }
 
     // --- 9. 作成モード ---
+    function switchLeftPanel(panel) {
+      const createTab = document.getElementById('left-tab-create');
+      const stockTab = document.getElementById('left-tab-stock');
+      const createPanel = document.getElementById('left-panel-create');
+      const stockPanel = document.getElementById('left-panel-stock');
+
+      if (panel === 'create') {
+        createTab.className = 'flex-1 py-2.5 px-3 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-1.5 bg-white text-teal-800 shadow-sm';
+        stockTab.className = 'flex-1 py-2.5 px-3 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900';
+        createPanel.classList.remove('hidden');
+        stockPanel.classList.add('hidden');
+      } else {
+        stockTab.className = 'flex-1 py-2.5 px-3 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-1.5 bg-white text-amber-800 shadow-sm';
+        createTab.className = 'flex-1 py-2.5 px-3 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900';
+        stockPanel.classList.remove('hidden');
+        createPanel.classList.add('hidden');
+        renderStockList();
+      }
+    }
+
     function handleAddCard(e) {
       e.preventDefault();
       const titleInput = document.getElementById('input-title');
       const timeInput = document.getElementById('input-time');
+      const saveStockCheckbox = document.getElementById('input-save-stock');
       const title = titleInput.value.trim();
       const time = timeInput.value.trim();
 
@@ -697,6 +778,19 @@
       };
 
       prof.cards.push(newCard);
+
+      // ストックに保存する場合
+      if (saveStockCheckbox && saveStockCheckbox.checked) {
+        cardStock.unshift({
+          id: 'stock-' + Date.now(),
+          title: newCard.title,
+          imageType: newCard.imageType,
+          icon: newCard.icon,
+          photoData: newCard.photoData,
+          time: newCard.time
+        });
+      }
+
       saveData();
 
       // 入力フォームリセット
@@ -709,9 +803,102 @@
       renderEditMode();
     }
 
+    // ストック一覧の描画
+    function renderStockList() {
+      const badge = document.getElementById('stock-count-badge');
+      if (badge) badge.textContent = cardStock.length;
+
+      const container = document.getElementById('stock-card-list');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (cardStock.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-2 text-center py-10 text-slate-400 text-xs font-bold border-2 border-dashed border-slate-200 rounded-2xl">
+            ストックされたカードはありません。<br><br>「➕ 新しく作る」タブで作成するか、<br>右リストの「📌」ボタンで保存できます。
+          </div>
+        `;
+        return;
+      }
+
+      const prof = getActiveProfile();
+
+      cardStock.forEach((stockItem) => {
+        // すでに右側の手順リストに入っているか確認
+        const isAlreadyInList = prof.cards.some(c => c.title === stockItem.title && c.imageType === stockItem.imageType && c.icon === stockItem.icon);
+
+        const el = document.createElement('div');
+        el.className = `border-2 rounded-2xl p-2.5 flex flex-col justify-between gap-2 transition relative ${isAlreadyInList ? 'bg-teal-50/40 border-teal-300' : 'bg-slate-50 border-slate-200 hover:border-amber-400'}`;
+        el.innerHTML = `
+          <button type="button" onclick="deleteFromStock('${stockItem.id}')" title="ストックから削除" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-white/95 text-slate-400 hover:text-rose-600 border border-slate-200 text-xs flex items-center justify-center shadow-sm z-10">
+            ×
+          </button>
+          <div class="flex flex-col items-center text-center pt-1">
+            <div class="w-16 h-16 bg-white rounded-xl border border-slate-300 p-1 mb-1.5 flex items-center justify-center overflow-hidden shadow-inner">
+              ${renderCardMediaHTML(stockItem)}
+            </div>
+            <div class="font-black text-slate-800 text-sm leading-tight line-clamp-1 w-full">${stockItem.title}</div>
+            ${stockItem.time ? `<div class="text-[11px] font-bold text-slate-500 mt-0.5">⏱️ ${stockItem.time}</div>` : '<div class="h-4"></div>'}
+          </div>
+          <button type="button" onclick="addFromStock('${stockItem.id}')" class="w-full ${isAlreadyInList ? 'bg-teal-100 text-teal-800 border-teal-300 hover:bg-teal-600 hover:text-white' : 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600'} border font-black text-xs py-2 rounded-xl transition text-center shadow-sm">
+            ${isAlreadyInList ? '＋ もう1つ追加' : '＋ リストへ追加'}
+          </button>
+        `;
+        container.appendChild(el);
+      });
+    }
+
+    // ストックから手順リストへ追加
+    function addFromStock(stockId) {
+      const item = cardStock.find(s => s.id === stockId);
+      if (!item) return;
+
+      const prof = getActiveProfile();
+      prof.cards.push({
+        id: 'c-' + Date.now() + Math.floor(Math.random() * 100),
+        title: item.title,
+        imageType: item.imageType,
+        icon: item.icon,
+        photoData: item.photoData,
+        time: item.time,
+        status: prof.cards.length === 0 ? 'current' : 'todo'
+      });
+
+      saveData();
+      renderEditMode();
+    }
+
+    // 既存リストのカードをストックへ保存
+    function saveCardToStock(cardId) {
+      const prof = getActiveProfile();
+      const card = prof.cards.find(c => c.id === cardId);
+      if (!card) return;
+
+      cardStock.unshift({
+        id: 'stock-' + Date.now(),
+        title: card.title,
+        imageType: card.imageType,
+        icon: card.icon,
+        photoData: card.photoData,
+        time: card.time
+      });
+
+      saveData();
+      renderStockList();
+      alert(`「${card.title}」をストックに保存しました！`);
+    }
+
+    // ストックから削除
+    function deleteFromStock(stockId) {
+      cardStock = cardStock.filter(s => s.id !== stockId);
+      saveData();
+      renderStockList();
+    }
+
     function renderEditMode() {
       const prof = getActiveProfile();
       document.getElementById('edit-profile-title').textContent = prof.name;
+      renderStockList();
 
       const listContainer = document.getElementById('edit-card-list');
       listContainer.innerHTML = '';
@@ -719,7 +906,7 @@
       if (prof.cards.length === 0) {
         listContainer.innerHTML = `
           <div class="text-center py-12 text-slate-400 font-black border-2 border-dashed border-slate-200 rounded-2xl">
-            活動カードがありません。<br>左側のフォームから追加してください。
+            活動カードがありません。<br>左側のフォームまたはストックから追加してください。
           </div>
         `;
         return;
@@ -756,6 +943,9 @@
           </div>
 
           <div class="flex items-center gap-1">
+            <button onclick="saveCardToStock('${card.id}')" title="このカードをストックに保存" class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 text-xs font-black mr-1">
+              📌
+            </button>
             <button onclick="moveCard(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none text-xs font-black">
               ▲
             </button>
@@ -1018,7 +1208,9 @@
 
     // --- 12. 初期化実行 ---
     window.onload = async () => {
-      profiles = await loadData();
+      const data = await loadData();
+      profiles = data.profiles;
+      cardStock = data.stock;
       activeProfileId = profiles[0]?.id || 'prof-1';
       renderProfileSelect();
       renderIconGrid();
